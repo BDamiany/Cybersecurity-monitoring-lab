@@ -2,7 +2,7 @@
 
 Laboratório prático de Blue Team/SOC construído do zero em máquina virtual, para praticar monitoramento, análise de logs e detecção de ameaças com um SIEM open source.
 
-**Status:** em andamento (instalação, agente e primeira regra customizada concluídos em 31/12/2026; demais cenários pendentes).
+**Status:** em andamento (instalação, agente e primeira regra customizada concluídos em 31/12/2026; demais testes pendentes).
 
 ---
 
@@ -58,28 +58,22 @@ sudo bash ./wazuh-install-5.0.0.sh -a -id
    ```
 8. Instalação do pacote do agente com o token, ativação do serviço (`systemctl enable --now wazuh-agent`) e confirmação do status **Active** no painel (Endpoints).
 
-## 5. Cenários de teste e evidências
+## 5. Testes realizados e evidências
 
-> Cada cenário terá prints em `evidencias/` e a técnica MITRE ATT&CK correspondente.
+> Prints de cada teste ficam em `evidencias/`, organizados por assunto.
 
-| # | Cenário | Técnica ATT&CK esperada | Status |
-|---|---|---|---|
-| 1 | Login no dashboard e exploração dos eventos | - | concluído |
-| 2 | Força bruta no SSH (múltiplas tentativas de login falho) | T1110 (Brute Force) | concluído |
-| 3 | Monitoramento de integridade de arquivos (FIM) em `/etc` | T1098 / T1565 | pendente |
-| 4 | Detecção de vulnerabilidades dos pacotes instalados | - | pendente |
-| 5 | Regra customizada de detecção + validação | T1110 (Brute Force) | concluído |
+**Status geral:** login e exploração do dashboard, força bruta no SSH e regra de detecção customizada concluídos. Monitoramento de integridade de arquivos (FIM) e detecção de vulnerabilidades ainda pendentes.
 
-### Detalhe do cenário 2 — Força bruta no SSH
+### Força bruta no SSH (simulada)
 
 Gerada com múltiplas tentativas de login SSH com senha incorreta contra o próprio servidor (`ssh vboxuser@10.0.2.15`, via redirecionamento de porta). O Wazuh classificou corretamente cada tentativa:
 
 - **Regra padrão disparada:** `Failed authentication attempt - vboxuser` (nível *low*, 17 a 55 ocorrências conforme o teste).
 - **Técnica ATT&CK mapeada automaticamente:** T1110 (Brute Force) / tática Credential Access (TA0006).
 - **Evento de origem:** `rhost=10.0.2.2` — esse é o gateway virtual do NAT do VirtualBox, não o IP real de quem gerou o tráfego. É uma particularidade de laboratórios com rede NAT: em um ambiente real, o `srcip` seria o IP verdadeiro do atacante.
-- **Achado:** mesmo com dezenas de falhas em poucos minutos, o nível do alerta não escalou sozinho para "high/critical". Isso levou ao cenário 5.
+- **Achado:** mesmo com dezenas de falhas em poucos minutos, o nível do alerta não escalou sozinho para "high/critical". Isso levou à criação de uma regra customizada (próxima seção).
 
-### Detalhe do cenário 5 — Regra customizada de detecção
+### Regra customizada de detecção
 
 **Contexto:** o Wazuh 5.0.0 trocou o formato clássico de regras (XML, com `frequency`/`timeframe`) por regras no formato **Sigma** (YAML). Na pesquisa feita, não foi encontrado suporte documentado, nessa versão, para threshold nativo (N eventos em M segundos) dentro de uma única regra Sigma — o recurso de "correlation" do Wazuh 5.0 serve para ligar *achados de regras diferentes* dentro de uma janela de tempo (`correlation_time_window`), não para contar repetições da mesma regra. Esse é um achado documentado do laboratório, não uma limitação da minha regra.
 
@@ -87,7 +81,7 @@ Gerada com múltiplas tentativas de login SSH com senha incorreta contra o próp
 
 1. **Integração customizada** criada (`ssh-lab-custom`), necessária porque uma regra só pode referenciar uma integração do próprio espaço de trabalho (Draft/Custom), e a integração `system-auth` usada pelos eventos de SSH é do conteúdo padrão (Standard, somente leitura).
 2. **Regra criada** (`Falha de SSH repetida - rede do laboratorio`), nível `high`, mapeada em T1110/TA0006. Arquivo completo em [`regras/falha-ssh-repetida.yml`](./regras/falha-ssh-repetida.yml).
-3. **Validação com Log Test** (espaço Test): a regra bateu contra a linha de log real capturada no cenário 2 (`1 rule evaluated, 1 matched`, nível High).
+3. **Validação com Log Test** (espaço Test): a regra bateu contra a linha de log real capturada no teste de força bruta (`1 rule evaluated, 1 matched`, nível High).
 4. **Promoção para produção** (espaço Custom) e criação de um detector (`ssh-lab-detector`, rodando a cada 2 minutos sobre o índice `wazuh-events-v5-system-activity`).
 5. **Validação em produção:** repetição do teste de força bruta gerou **3 findings reais de nível High** com a regra customizada, confirmados no dashboard.
 
@@ -98,7 +92,7 @@ Gerada com múltiplas tentativas de login SSH com senha incorreta contra o próp
 - Agente registrado e ativo, monitorando o próprio servidor.
 - Ataque de força bruta simulado via SSH, detectado e corretamente mapeado para T1110 (Brute Force) pela regra padrão do Wazuh, mesmo sem escalar a severidade.
 - Regra de detecção customizada criada, testada (Log Test) e validada em produção, gerando 3 findings reais de nível **High** com a técnica correta mapeada.
-- Demais resultados serão registrados após os cenários restantes da seção 5.
+- Demais resultados serão registrados após os testes restantes (FIM e vulnerabilidades).
 
 ## 7. Erros, limitações e recomendações
 
@@ -137,7 +131,7 @@ Gerada com múltiplas tentativas de login SSH com senha incorreta contra o próp
 ## 8. Próximos passos
 
 - [x] Registrar o agente e validar o status *Active*
-- [x] Executar o cenário 2 (força bruta SSH) e criar/validar uma regra customizada (cenário 5)
-- [ ] Executar os cenários 3 e 4 (FIM e vulnerabilidades) e anexar evidências
-- [ ] Anexar prints em `evidencias/` para todos os cenários concluídos
+- [x] Executar o teste de força bruta SSH e criar/validar uma regra customizada
+- [ ] Executar o monitoramento de integridade de arquivos (FIM) e a detecção de vulnerabilidades, e anexar evidências
+- [ ] Anexar prints em `evidencias/` para todos os testes concluídos
 - [ ] Fase 2: endpoint Windows com Sysmon + Atomic Red Team
