@@ -1,0 +1,44 @@
+# Regra Sigma customizada - Laboratório SOC com Wazuh
+#
+# Eleva a severidade de falhas de autenticação SSH originadas da rede
+# interna do laboratório (NAT do VirtualBox), como parte do exercício
+# de criação e validação de detecções.
+#
+# Contexto: o Wazuh 5.0.0 usa regras no formato Sigma (YAML) e não
+# oferece, de forma documentada, um threshold nativo (N eventos em M
+# segundos) dentro de uma única regra. Por isso, esta regra usa uma
+# condição de campo (faixa de IP de origem) em vez de contagem de
+# eventos. Ver README.md, seção 5, para o achado completo.
+#
+# Validada com Log Test (1 rule evaluated, 1 matched, nível High) e em
+# produção (3 findings reais gerados durante um teste de força bruta).
+
+id: 00000000-0000-0000-0000-000000000000
+status: experimental
+level: high
+logsource:
+  product: ssh-lab-custom
+  category: authentication
+detection:
+  selection:
+    event.action: authentication-failure
+    source.ip|cidr: 10.0.2.0/24
+  condition: selection
+tags:
+  - attack.credential-access
+  - attack.t1110
+mitre:
+  technique:
+    id:
+      - T1110
+    name:
+      - Brute Force
+  tactic:
+    id:
+      - TA0006
+    name:
+      - Credential Access
+metadata:
+  title: "Falha de SSH repetida - rede do laboratorio"
+  author: "Brenno Damiany"
+  description: "Eleva a severidade de falhas de autenticacao SSH originadas da rede interna do laboratorio (NAT), para fins de teste de deteccao."

@@ -86,34 +86,7 @@ Gerada com múltiplas tentativas de login SSH com senha incorreta contra o próp
 **Solução adotada:** criação de uma regra Sigma customizada que eleva a severidade de falhas de SSH especificamente quando a origem está dentro da faixa de rede do laboratório (`source.ip|cidr: 10.0.2.0/24`), demonstrando o ciclo completo de criação e validação de detecções suportado pela plataforma.
 
 1. **Integração customizada** criada (`ssh-lab-custom`), necessária porque uma regra só pode referenciar uma integração do próprio espaço de trabalho (Draft/Custom), e a integração `system-auth` usada pelos eventos de SSH é do conteúdo padrão (Standard, somente leitura).
-2. **Regra criada** (`Falha de SSH repetida - rede do laboratorio`), nível `high`, mapeada em T1110/TA0006:
-   ```yaml
-   id: 00000000-0000-0000-0000-000000000000
-   status: experimental
-   level: high
-   logsource:
-     product: ssh-lab-custom
-     category: authentication
-   detection:
-     selection:
-       event.action: authentication-failure
-       source.ip|cidr: 10.0.2.0/24
-     condition: selection
-   tags:
-     - attack.credential-access
-     - attack.t1110
-   mitre:
-     technique:
-       id: [T1110]
-       name: [Brute Force]
-     tactic:
-       id: [TA0006]
-       name: [Credential Access]
-   metadata:
-     title: "Falha de SSH repetida - rede do laboratorio"
-     author: "Brenno Damiany"
-     description: "Eleva a severidade de falhas de autenticacao SSH originadas da rede interna do laboratorio (NAT), para fins de teste de deteccao."
-   ```
+2. **Regra criada** (`Falha de SSH repetida - rede do laboratorio`), nível `high`, mapeada em T1110/TA0006. Arquivo completo em [`regras/falha-ssh-repetida.yml`](./regras/falha-ssh-repetida.yml).
 3. **Validação com Log Test** (espaço Test): a regra bateu contra a linha de log real capturada no cenário 2 (`1 rule evaluated, 1 matched`, nível High).
 4. **Promoção para produção** (espaço Custom) e criação de um detector (`ssh-lab-detector`, rodando a cada 2 minutos sobre o índice `wazuh-events-v5-system-activity`).
 5. **Validação em produção:** repetição do teste de força bruta gerou **3 findings reais de nível High** com a regra customizada, confirmados no dashboard.
